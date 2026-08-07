@@ -1,0 +1,39 @@
+[tool.poetry]
+name = "workflow-engine"
+version = "0.1.0"
+description = "Event-Driven Workflow Orchestration Engine"
+authors = ["Developer"]
+readme = "README.md"
+packages = [{include = "workflow_engine"}, {include = "config"}]
+
+[tool.poetry.dependencies]
+python = "^3.10"
+django = "^4.2"
+djangorestframework = "^3.14"
+psycopg2-binary = "^2.9"
+redis = "^5.0"
+structlog = "^23.3"
+django-environ = "^0.11"
+drf-spectacular = "^0.30.0"
+gunicorn = "^22.0"
+whitenoise = "^6.12.0"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^7.4"
+pytest-django = "^4.7"
+pytest-mock = "^3.12"
+pytest-cov = "^4.1"
+requests = "^2.31"
+matplotlib = "<3.10"
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.test_settings"
+pythonpath = ["."]
+markers = [
+    "integration: full-stack tests that hit a live docker-compose stack (api, postgres, redis, worker, orchestrator)",
+]
+addopts = "-m 'not integration'"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"

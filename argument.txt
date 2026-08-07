@@ -1,0 +1,25 @@
+Your app is essentially a mini Apache Airflow / Temporal — here are concrete scenarios:
+Industry
+Use Case
+How It Maps
+E-commerce
+Order fulfilment: validate payment → reserve stock → notify warehouse → send email
+Linear A→B→C chain
+Finance
+Risk scoring: fetch credit data + bank data in parallel → run LLM fraud analysis → emit decision
+Fan-Out/Fan-In (B+C→D)
+Healthcare
+Patient onboarding: verify insurance + fetch records in parallel → generate care plan with LLM
+Fan-Out/Fan-In + LLM node
+SaaS / DevOps
+CI/CD pipeline: lint + test + security scan in parallel → build → deploy
+Classic DAG orchestration
+Marketing
+Campaign automation: trigger email + SMS + push simultaneously → aggregate delivery reports
+Parallel dispatching
+Data Engineering
+ETL: extract from 3 APIs → transform each → load to warehouse
+Multi-branch DAG
+The Core Value Proposition
+This engine solves the coordination problem: "how do I run Task D only after Tasks B and C both succeed, without polling, without race conditions, and with full state visibility?" — that's genuinely hard to build correctly, which is exactly why the examiner picked it.
+The fan-in race condition (Scenario C) + atomic PostgreSQL decrement is the showpiece of the implementation — highlight that in your DESIGN.md when presenting.
