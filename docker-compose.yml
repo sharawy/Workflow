@@ -58,6 +58,8 @@ services:
       redis:
         condition: service_healthy
     restart: on-failure
+    deploy:
+      replicas: 3
 
 volumes:
   postgres_data:

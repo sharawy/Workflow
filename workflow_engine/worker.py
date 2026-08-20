@@ -86,14 +86,19 @@ def process_task(message: dict[str, str], worker_id: str) -> None:
         redis_client.publish_completion(execution_id, node_id, "FAILED", error=str(exc))
         return
 
-    # Persist the resolved inputs for observability/debugging, but leave `status`,
-    # `output_data`, and `completed_at` for the orchestrator to write once it
-    # processes the completion event — keeping a single writer for terminal state.
-    NodeExecution.objects.filter(id=node_exec.id).update(input_data=resolved_config)
-
-    duration_ms = int((time.time() - start) * 1000)
-    log.info("node_completed", duration_ms=duration_ms)
-    redis_client.publish_completion(execution_id, node_id, "COMPLETED", output=result)
+    try:
+        # Persist resolved inputs for observability. Terminal status/output_data
+        # are written by the orchestrator (single-writer rule).
+        NodeExecution.objects.filter(id=node_exec.id).update(input_data=resolved_config)
+        duration_ms = int((time.time() - start) * 1000)
+        log.info("node_completed", duration_ms=duration_ms)
+        redis_client.publish_completion(execution_id, node_id, "COMPLETED", output=result)
+    except Exception as exc:
+        # DB write or Redis publish failed after a successful handler execution.
+        # Publish FAILED so the orchestrator can transition state; the result is
+        # lost but the workflow is not permanently stuck.
+        log.error("completion_publish_failed", error=str(exc))
+        redis_client.publish_completion(execution_id, node_id, "FAILED", error=str(exc))
 
 
 def _dead_letter(
@@ -219,4 +224,5 @@ def run_worker_loop(worker_id: str) -> None:
                 last_reap = time.monotonic()
         except Exception as exc:
             logger.error("worker_loop_error", error=str(exc))
+            redis_client.reset()  # stale connection — force reconnect next iteration
             time.sleep(1)

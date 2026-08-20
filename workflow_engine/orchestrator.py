@@ -65,10 +65,6 @@ def process_completion(message: dict[str, str]) -> None:
         log.error("node_not_found_in_completion")
         return
 
-    if node_exec.status != WorkflowStatus.RUNNING:
-        log.info("skipping_non_running_completion", current_status=node_exec.status)
-        return
-
     update_fields: dict[str, Any] = {
         "status": WorkflowStatus(status),
         "completed_at": timezone.now(),
@@ -78,7 +74,18 @@ def process_completion(message: dict[str, str]) -> None:
     if error:
         update_fields["error_message"] = error
 
-    NodeExecution.objects.filter(id=node_exec.id).update(**update_fields)
+    # Atomic guard: UPDATE WHERE status=RUNNING ensures only the first concurrent
+    # completion event for this node proceeds. A duplicate/stale event sees updated=0
+    # and returns without double-decrementing remaining_deps or double-dispatching children.
+    updated = NodeExecution.objects.filter(
+        id=node_exec.id,
+        status=WorkflowStatus.RUNNING,
+    ).update(**update_fields)
+
+    if updated == 0:
+        log.info("skipping_non_running_completion")
+        return
+
     log.info("node_status_updated", status=status)
 
     if status == "FAILED":
@@ -176,4 +183,5 @@ def run_orchestrator_loop() -> None:
                 last_reap = time.time()
         except Exception as exc:
             logger.error("orchestrator_loop_error", error=str(exc))
+            redis_client.reset()  # stale connection — force reconnect next iteration
             time.sleep(1)
